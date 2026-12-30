@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>棋类对战</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{
+  font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+  background:linear-gradient(160deg,#4a2f18 0%,#6b4423 45%,#8b5a2b 100%);
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:14px;color:#3a2412;overflow-x:hidden;
+}
+
+/* ---------- 通用 ---------- */
+.hidden{display:none !important;}
+.btn{
+  background:linear-gradient(#8b5a2b,#6b4423);
+  color:#fff;border:none;border-radius:12px;padding:12px 26px;
+  font-size:17px;font-weight:700;cursor:pointer;letter-spacing:1px;
+  box-shadow:0 4px 0 #4a2f18;transition:transform .08s,box-shadow .08s;
+  font-family:inherit;
+}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #4a2f18;}
+.btn:disabled{background:linear-gradient(#b5a595,#9e8e7d);box-shadow:0 4px 0 #7d6d5c;color:#e0d4c6;cursor:not-allowed;}
+.btn:disabled:active{transform:none;box-shadow:0 4px 0 #7d6d5c;}
+.btn.small{padding:9px 16px;font-size:14px;border-radius:10px;box-shadow:0 3px 0 #4a2f18;}
+.btn.small:active{transform:translateY(2px);box-shadow:0 1px 0 #4a2f18;}
+.btn.danger{background:linear-gradient(#c0392b,#96281b);box-shadow:0 3px 0 #7a1f14;}
+.btn.danger:active{box-shadow:0 1px 0 #7a1f14;}
+.btn.big{width:min(72vw,290px);padding:18px;font-size:21px;border-radius:16px;margin:7px 0;}
+
+.screen{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:560px;}
+
+/* ---------- 弹层 ---------- */
+.overlay{
+  position:fixed;inset:0;background:rgba(35,20,8,.85);
+  display:flex;align-items:center;justify-content:center;
+  z-index:100;padding:22px;
+}
+.overlay-box{
+  background:#fffdf8;border-radius:20px;padding:30px 24px;width:100%;max-width:360px;
+  text-align:center;box-shadow:0 16px 48px rgba(0,0,0,.55);
+  border:3px solid #8b5a2b;animation:pop .28s ease;
+}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+.overlay-box p{font-size:18px;line-height:1.65;margin-bottom:22px;font-weight:700;color:#4a2f18;}
+#msgText{font-size:26px;margin-bottom:24px;color:#6b4423;letter-spacing:2px;}
+
+/* ---------- 菜单 ---------- */
+.title{color:#fff;font-size:34px;letter-spacing:6px;text-shadow:0 3px 10px rgba(0,0,0,.55);}
+.subtitle{color:#e8d5b8;font-size:14px;letter-spacing:3px;margin-bottom:14px;}
+.online-block{display:flex;flex-direction:column;align-items:center;margin-top:8px;}
+.coming-soon-text{color:#d8c8b0;font-size:13px;letter-spacing:5px;line-height:1.8;}
+
+/* ---------- 顶栏 ---------- */
+.topbar{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;}
+.top-actions{display:flex;gap:8px;}
+.turn-info{
+  color:#fff;font-weight:700;font-size:16px;letter-spacing:2px;
+  background:rgba(0,0,0,.3);padding:8px 20px;border-radius:12px;
+  border:1px solid rgba(255,255,255,.18);
+}
+
+/* ---------- 棋盘 ---------- */
+.board{
+  display:grid;
+  width:min(92vw,480px);
+  border:6px solid #5a3a1e;
+  border-radius:10px;
+  overflow:hidden;
+  box-shadow:0 12px 34px rgba(0,0,0,.55);
+  user-select:none;
+}
+.chess-board{
+  grid-template-columns:repeat(8,1fr);
+  grid-template-rows:repeat(8,1fr);
+  aspect-ratio:1/1;
+}
+.xq-board{
+  grid-template-columns:repeat(9,1fr);
+  grid-template-rows:repeat(10,1fr);
+  aspect-ratio:9/10;
+  position:relative;
+}
+
+.chess-board .cell{font-size:calc((min(92vw,480px) - 12px)/8*0.72);}
+.xq-board .cell{font-size:calc((min(92vw,480px) - 12px)/9*0.64);}
+
+.cell{display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;min-width:0;min-height:0;}
+.chess-board .light{background:#f5ead6;}
+.chess-board .dark{background:#b07a4a;}
+.xq-board .light{background:#f2e2c4;}
+.xq-board .dark{background:#dfc79f;}
+
+.piece{pointer-events:none;line-height:1;}
+.chess-board .piece.white{color:#fffdf5;text-shadow:0 0 2px #2b1a0c,0 2px 4px rgba(0,0,0,.45);}
+.chess-board .piece.black{color:#1e1e1e;text-shadow:0 2px 4px rgba(0,0,0,.35);}
+
+.xq-board .piece{
+  width:84%;height:84%;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 34% 28%,#fffdf6,#ecd9b4 70%,#d8bd93);
+  border:2px solid #9a6b3c;
+  box-shadow:0 3px 6px rgba(0,0,0,.4),inset 0 -2px 5px rgba(150,110,60,.35);
+  font-weight:800;
+}
+.xq-board .piece.red{color:#c0392b;border-color:#b0533f;}
+.xq-board .piece.blk{color:#232323;border-color:#7a6a55;}
+
+/* ---------- 楚河汉界 ---------- */
+.xq-river{
+  position:absolute;
+  left:0;right:0;
+  top:50%;
+  transform:translateY(-50%);
+  display:flex;
+  align-items:center;
+  justify-content:space-around;
+  pointer-events:none;
+  z-index:4;
+  font-weight:900;
+  font-size:calc((min(92vw,480px) - 12px) / 9 * 0.55);
+  color:rgba(74,47,24,.32);
+  letter-spacing:8px;
+  font-family:"KaiTi","STKaiti","Kaiti SC",serif;
+}
+.xq-river span{white-space:nowrap;}
+
+.cell.selected{box-shadow:inset 0 0 0 4px #d94a2b;}
+.cell.target::after{
+  content:'';position:absolute;width:24%;height:24%;border-radius:50%;
+  background:rgba(217,74,43,.6);
+}
+.cell.target.has-piece::after{
+  width:86%;height:86%;background:transparent;
+  border:4px solid rgba(217,74,43,.8);border-radius:50%;
+}
+
+/* ---------- 将军提示 ---------- */
+#banner{
+  position:fixed;top:0;left:0;right:0;z-index:95;
+  background:linear-gradient(#e03030,#c41616);
+  color:#fff;text-align:center;font-size:27px;font-weight:900;
+  padding:18px 0;letter-spacing:10px;text-indent:10px;
+  box-shadow:0 6px 26px rgba(0,0,0,.55);
+  transform:translateY(-110%);transition:transform .25s ease;
+}
+#banner.on{transform:translateY(0);}
+#redGlow{
+  position:fixed;inset:0;pointer-events:none;z-index:90;
+  box-shadow:inset 0 0 130px 34px rgba(220,25,25,.85);
+  opacity:0;transition:opacity .25s ease;
+}
+#redGlow.on{opacity:1;}
+
+/* ---------- 升变 ---------- */
+.promo-box{display:flex;gap:12px;justify-content:center;}
+.promo-btn{
+  width:62px;height:62px;border-radius:14px;font-size:34px;
+  background:#f7f1e6;border:2px solid #8b5a2b;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;color:#3a2412;
+  transition:transform .1s;
+}
+.promo-btn:active{transform:scale(.93);}
+</style>
+</head>
+<body>
+
+<!-- 入场弹窗 -->
+<div id="splash" class="overlay">
+  <div class="overlay-box">
+    <p>本站完全由宁少铎制作<br>谁搬运谁18码</p>
+    <button class="btn" id="splashBtn" disabled>确定 (5)</button>
+  </div>
+</div>
+
+<!-- 主菜单 -->
+<div id="menu" class="screen hidden">
+  <h1 class="title">棋 类 对 战</h1>
+  <p class="subtitle">双 人 同 屏</p>
+  <button class="btn big" id="btnChess">国 际 象 棋</button>
+  <button class="btn big" id="btnXiangqi">中 国 象 棋</button>
+  <div class="online-block">
+    <p class="coming-soon-text">联机对战</p>
+    <p class="coming-soon-text">即将推出</p>
+    <button class="btn big" id="btnOnline" disabled>联 机 模 式</button>
+  </div>
+</div>
+
+<!-- 游戏界面 -->
+<div id="game" class="screen hidden">
+  <div class="topbar">
+    <button class="btn small" id="backBtn">← 返回</button>
+    <div class="top-actions">
+      <button class="btn small" id="undoBtn">悔棋</button>
+      <button class="btn small danger" id="resignBtn">投降</button>
+    </div>
+  </div>
+  <div class="turn-info" id="turnInfo">白方走棋</div>
+  <div id="boardWrap"></div>
+</div>
+
+<!-- 将军提示条 -->
+<div id="banner">将 军</div>
+<div id="redGlow"></div>
+
+<!-- 结算弹窗 -->
+<div id="msgOverlay" class="overlay hidden">
+  <div class="overlay-box">
+    <div id="msgText"></div>
+    <button class="btn" id="msgBtn">确定</button>
+  </div>
+</div>
+
+<!-- 升变弹窗 -->
+<div id="promoOverlay" class="overlay hidden">
+  <div class="overlay-box">
+    <p>选择升变棋子</p>
+    <div class="promo-box" id="promoBox"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   工具
+========================================================= */
+const $ = id => document.getElementById(id);
+
+function showScreen(name){
+  $('menu').classList.toggle('hidden', name !== 'menu');
+  $('game').classList.toggle('hidden', name !== 'game');
+}
+
+/* =========================================================
+   音效系统（Web Audio API）
+========================================================= */
+let audioCtx = null;
+function ensureAudio(){
+  if(!audioCtx){
+    try{ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch(e){ audioCtx = null; }
+  }
+  if(audioCtx && audioCtx.state === 'suspended'){
+    audioCtx.resume().catch(()=>{});
+  }
+}
+function tone(freq, dur, type, vol, delay){
+  if(!audioCtx) return;
+  try{
+    const t0 = audioCtx.currentTime + (delay || 0);
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(vol || 0.15, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g);
+    g.connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.03);
+  }catch(e){}
+}
+function sfxSelect(){ tone(720, 0.05, 'sine', 0.08); }
+function sfxMove(){ tone(420, 0.09, 'triangle', 0.16); }
+function sfxCapture(){
+  tone(320, 0.10, 'sawtooth', 0.14);
+  tone(240, 0.14, 'sawtooth', 0.12, 0.05);
+}
+function sfxCheck(){
+  tone(880, 0.14, 'square', 0.16);
+  tone(880, 0.14, 'square', 0.16, 0.20);
+  tone(1100, 0.22, 'square', 0.16, 0.40);
+}
+function sfxWin(){
+  tone(523, 0.14, 'triangle', 0.18);
+  tone(659, 0.14, 'triangle', 0.18, 0.14);
+  tone(784, 0.32, 'triangle', 0.18, 0.28);
+}
+function sfxUndo(){
+  tone(360, 0.10, 'sine', 0.12);
+  tone(280, 0.12, 'sine', 0.12, 0.08);
+}
+
+/* =========================================================
+   入场弹窗：5 秒后可点击
+========================================================= */
+(function(){
+  let left = 5;
+  const btn = $('splashBtn');
+  btn.textContent = '确定 (' + left + ')';
+  const timer = setInterval(() => {
+    left--;
+    if(left <= 0){
+      clearInterval(timer);
+      btn.disabled = false;
+      btn.textContent = '
